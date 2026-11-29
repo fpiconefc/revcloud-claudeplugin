@@ -13,6 +13,11 @@ Idempotent over its own log. A record already gone is reported as such and is no
 an error, so a teardown interrupted halfway can be run again. Running the same log
 twice deletes nothing the second time.
 
+Absence is established by QUERY, not by the delete reply. A refusal that happens
+to be well-formed JSON reads exactly like a success, which is how this phase once
+reported four deletions that never happened. The closing line is printed only when
+the org has been asked about every Id and answered that none of them is there.
+
 Usage:
     python3 teardown.py --target-org <alias> --log <run.jsonl> --confirm
 
@@ -92,15 +97,37 @@ def main() -> int:
             failures.append(f"{row['object']} {row['id']}: {exc}")
             print(f"  {n:3d}. FAILED       {row['object']:<30s} {row['id']}")
 
+    # The delete replies above are hints. This is the evidence.
     print()
-    if failures:
+    print("confirming by query, because a delete reply is not evidence")
+    left: list[str] = []
+    for row in targets:
+        obj, rid = row["object"], row["id"]
+        try:
+            found = org_io.query(args.target_org, f"SELECT Id FROM {obj} WHERE Id = '{rid}'")
+        except org_io.OrgError as exc:
+            print(f"      {obj:<30s} {rid}  COULD NOT BE CHECKED: {exc}")
+            left.append(f"{obj} {rid} could not be checked: {exc}")
+            continue
+        if found:
+            print(f"      {obj:<30s} {rid}  STILL IN THE ORG")
+            left.append(f"{obj} {rid} is still in the org")
+        else:
+            print(f"      {obj:<30s} {rid}  gone")
+
+    print()
+    if failures or left:
         for item in failures:
-            print(f"    could not delete: {item}")
+            print(f"    delete refused: {item}")
+        for item in left:
+            print(f"    LEFT BEHIND: {item}")
         print()
-        print("These are still in the org. The log is unchanged, so this teardown can be")
-        print("run again once the cause is cleared.")
+        print("The org is not back where it started. The log is unchanged, so this teardown")
+        print("can be run again once the cause is cleared. Anything the query says is still")
+        print("there is still there, whatever its delete reply said.")
         return 1
-    print("Everything this run created is gone. The log is kept as the record that it was.")
+    print("Everything this run created is gone, and the org was asked about every Id to")
+    print("establish it. The log is kept as the record that the run happened.")
     print("Note that autonumbered names do not reset: a later run starts from a higher")
     print("number, and the gap this run left stays a gap.")
     return 0

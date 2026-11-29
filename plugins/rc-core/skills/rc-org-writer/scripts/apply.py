@@ -14,6 +14,11 @@ than described:
   line at all, because teardown believes the log. If a create returns without an
   Id, nothing is written and the run ends.
 
+A third, from reading this log back against the org: `marker` is written only for
+a record that actually carries the token in one of its own fields. Tier-3 records
+and anything declaring `marked_by` carry no marker at all, and a log line claiming
+one for them asserts something the org does not contain.
+
 Usage:
     python3 apply.py <spec.yaml> --target-org <alias> --log <run.jsonl> --confirm
 
@@ -123,10 +128,11 @@ def main() -> int:
                     f"{obj} @{alias} returned no Id; nothing logged for it"
                 )
             ids[alias] = record_id
-            org_io.log_append(args.log, {
-                "kind": "created", "alias": alias, "object": obj,
-                "id": record_id, "marker": marker,
-            })
+            entry = {"kind": "created", "alias": alias, "object": obj, "id": record_id}
+            # Only if the token is really on the record. See the module docstring.
+            if marker and any(marker in str(v) for v in fields.values()):
+                entry["marker"] = marker
+            org_io.log_append(args.log, entry)
             print(f"  {n:3d}. created {obj:<28s} @{alias:<22s} {record_id}")
     except org_io.OrgError as exc:
         print(file=sys.stderr)

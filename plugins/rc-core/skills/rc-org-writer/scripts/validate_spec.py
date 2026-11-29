@@ -45,8 +45,38 @@ LOG_ONLY = "log"
 REQUIRED_META = ("target", "author", "created", "purpose", "marker")
 
 
+# An example spec ships with <ANGLE-BRACKET> stand-ins for the values that belong to
+# an org the reader does not have. Catching them here turns a confusing failure --
+# a lookup that matches nothing, or an expectation that disagrees for no reason --
+# into a sentence naming what to replace.
+PLACEHOLDER = re.compile(r"^<[^<>]+>$")
+
+
 class SpecError(Exception):
     pass
+
+
+def placeholders(node) -> set[str]:
+    """Every <ANGLE-BRACKET> value still in a spec, anywhere in it."""
+    found: set[str] = set()
+    if isinstance(node, dict):
+        for value in node.values():
+            found |= placeholders(value)
+    elif isinstance(node, list):
+        for item in node:
+            found |= placeholders(item)
+    elif isinstance(node, str) and PLACEHOLDER.match(node.strip()):
+        found.add(node.strip())
+    return found
+
+
+def placeholder_error(doc) -> str | None:
+    """The message every skill gives for an unedited example spec, or None."""
+    left = sorted(placeholders(doc))
+    if not left:
+        return None
+    return ("the spec still carries example values that have to be replaced: "
+            + ", ".join(left) + ". They belong to an org you do not have.")
 
 
 # ---------------------------------------------------------------- parsing ---
@@ -261,6 +291,10 @@ def key_stability(describe_dir: Path | None, obj: str, where: dict) -> tuple[str
 
 
 def check(doc: dict, describe_dir: Path | None) -> tuple[list[str], list[str], list[dict]]:
+    pre = placeholder_error(doc)
+    if pre:
+        return [pre], [], []
+
     errors: list[str] = []
     warnings: list[str] = []
 

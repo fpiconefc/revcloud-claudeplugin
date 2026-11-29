@@ -24,11 +24,9 @@ found again and removed.** A write you cannot reverse is not a test, it is a cha
 ## Prerequisite
 
 The knowledge pack at `~/.claude/knowledge/revenue-cloud/` must exist, with a fingerprint of
-the **target** org. Run `rc-context-pack` first.
-
-This is not a formality here. The spec validator reads the target org's describes to work
-out how each record can be marked and whether a field is writable at all. Against an org
-with no fingerprint it degrades to checking syntax, and says so.
+the **target** org. Run `rc-context-pack` first. Not a formality: the validator reads that
+org's describes to work out how each record can be marked and whether a field is writable at
+all, and against an org with no fingerprint it degrades to checking syntax, and says so.
 
 ## Scope, the target, and the line that matters most
 
@@ -37,9 +35,9 @@ relationship types, selling models. That is its whole job.
 
 **It does not run transactions.** Place Sales Transaction, placing a quote, reading which
 adjustment landed on `QuoteLinePriceAdjustment` — none of that is here. Those are
-`rc-pricing-test`, which follows this contract and stops at the quote. Not pedantry:
-configuration DML is reversible by deleting records, while a transaction creates assets and
-billing schedules whose removal is a different problem this contract does not cover.
+`rc-pricing-test`, which follows this contract and stops at the quote. Configuration DML is
+reversible by deleting records; a transaction creates assets and billing schedules whose
+removal this contract does not cover.
 
 The working target is a **demo org** with catalogs, selling models and billing schedules
 loaded and in use. The risk there is not breaking production; it is **dirtying or
@@ -52,7 +50,9 @@ on a Friday and leave the same org behind.
 
 One declarative YAML file describing what must exist. It is the single input to all four
 phases — preview, apply and verify read the same file, which is what makes the phases
-comparable to each other. `assets/spec-template.yaml` is the shape:
+comparable to each other. `assets/spec-template.yaml` is the shape. Every skill here refuses a spec that still carries
+the template's `<ANGLE-BRACKET>` values, naming them: they belong to an org you do not have.
+
 
 ```yaml
 spec: rc-org-writer/v1
@@ -91,10 +91,9 @@ own anchors are the wrong tool, and why the spec is a constrained subset.
 ### `lookups` — naming records that already exist
 
 Most specs attach to something already in the org — ten components is twenty references to
-products nobody is creating. Writing those as literal Ids breaks two things at once. The
-spec stops being portable, since Ids differ between sandbox and production. And it buries
-the warning: a check that fires twenty times on a correct spec teaches people to ignore the
-validator.
+products nobody is creating. Literal Ids break two things at once: the spec stops being
+portable, since Ids differ between sandbox and production, and a check that fires twenty
+times on a correct spec teaches people to ignore the validator.
 
 So a pre-existing record is declared under `lookups`, by a stable key rather than an Id, and
 referenced with the same `@alias` syntax as anything the spec creates — the `lookups` block
@@ -134,11 +133,10 @@ python3 plugins/rc-core/skills/rc-org-writer/scripts/validate_spec.py <spec.yaml
 Reads the spec, validates it, resolves the references, orders the records by dependency, and
 prints every record it would create with every value. **It does not touch the org.**
 
-It checks what can be checked offline: the spec version and metadata, that aliases are unique
-and every `@alias` resolves, that there is no reference cycle, that each record declares a
-marking route its object actually supports, that a declared `key` is genuinely unique and
-idLookup on that object, that the marker token is present where it belongs, and that no field
-carries a literal Id unflagged.
+It checks what can be checked offline: the spec version and metadata, unique aliases, every
+`@alias` resolving, no reference cycle, a marking route each object actually supports, a
+declared `key` genuinely unique and idLookup there, the marker token where it belongs, and
+no unflagged literal Id.
 
 `--target-org` runs the half that only the org can answer: **every lookup must resolve to
 exactly one record**, and **every record the spec would create is classified into one of
@@ -152,7 +150,7 @@ three states**, not two.
 
 Query-then-compare: it only reads, so it never writes over a record the run does not own,
 and the third state is what an upsert would have overwritten silently. The comparison is
-`verify.py`'s, applied before a create instead of after and imported by both.
+`verify.py`'s, applied before a create instead of after.
 
 #### Can a spec be re-applied?
 
@@ -174,10 +172,8 @@ the state matches now, not that this run produced it.
 
 Without `--target-org` it degrades to the offline checks and says so. That is not academic:
 a spec whose lookup names a product the org lacks passes every offline check and fails at
-apply. The offline pass says the spec is well formed, nothing more.
-
-Preview is the only phase a reader can review, so its output is what to put in front of
-someone.
+apply. Preview is also the only phase a reader can review, so its output is what to put in
+front of someone.
 
 ### 2. apply — only after explicit confirmation
 
@@ -186,16 +182,15 @@ python3 plugins/rc-core/skills/rc-org-writer/scripts/apply.py <spec.yaml> \
     --target-org <alias> --log applied/<run>.jsonl --confirm
 ```
 
-Creates the records in the dependency order preview printed. It runs **only** after a human
-has seen the preview and said yes to that specific preview; `--confirm` stands for that, and
-apply refuses without it. Not "yes to writing in general", not a confirmation carried over
-from an earlier run: preview and confirmation are a pair, and editing the spec voids it.
+Creates the records in the dependency order preview printed, and **only** after a human has
+seen that preview and said yes to it; `--confirm` stands for having done so. Not "yes to
+writing in general", not a yes carried over from an earlier run: preview and confirmation
+are a pair, and editing the spec voids it.
 
 **The log is written as each record is created, not at the end.** One line per record, flushed
 immediately:
 
 ```
-applied/<spec-name>-<utc-timestamp>.jsonl
 {"kind":"lookup","alias":"platform_bundle","object":"Product2","id":"01t...","where":{"ProductCode":"PLAT-BUNDLE"}}
 {"kind":"created","alias":"sched","object":"PriceAdjustmentSchedule","id":"84X...","marker":"RCW-20261126-A"}
 ```
@@ -203,6 +198,10 @@ applied/<spec-name>-<utc-timestamp>.jsonl
 **Both kinds are recorded; only one is ever deleted.** A lookup is logged because verify and
 teardown need the Id it resolved to and must never re-run the `where`; it is not deleted
 because teardown filters on `kind: created`. Two statements this body used to blur into one.
+
+`marker` appears on a line **only where the record carries the token in a field of its own.**
+A tier-3 record carries none, and a log claiming one for it asserts something the org does
+not contain — the same family of lie as a teardown reporting a delete that did not happen.
 
 Per record, because the run that matters is the one that fails halfway: a log written at the
 end leaves an interrupted apply with records in the org and no record of them.
@@ -268,6 +267,11 @@ Reverse order because the dependencies that forced the apply order still hold: a
 cannot go while its tiers point at it. Teardown is confirmed like apply, and reports what it
 could not remove — `AttributeAdjustmentCondition` cannot be deleted at all, and anything
 whose delete fails stays listed so a human can finish the job.
+
+**Then it asks the org about every Id it deleted, and reports on the answer.** The closing
+line is printed only when the query backs it; anything still there is a failure named with
+its Id, whatever its delete reply said. This is the rule above applied to the phase that
+taught it.
 
 ### The org is the authority, not the reply
 
@@ -353,9 +357,9 @@ Everything behind this section was observed on one org and has not been replicat
 
 ## Marking — how a record is known to be ours
 
-Every record this skill creates must be identifiable as created by it. Which mechanism is
-available is **per object**, and for most objects the answer is "none". Surveyed across the
-109 objects the pack seeds and describes — PLATFORM (v68 describe):
+Every record this skill creates must be identifiable as created by it, and which mechanism
+is available is **per object**. Across the 109 objects the pack seeds — PLATFORM (v68
+describe):
 
 | Route | Objects | Mechanism |
 |---|---|---|
@@ -363,18 +367,15 @@ available is **per object**, and for most objects the answer is "none". Surveyed
 | **Tier 2** | 22 | no unique field, but `Name` is createable: a reserved prefix |
 | **Tier 3** | 70 | `Name` is autonumbered, read-only or absent: nothing fits on the record |
 
-**`GlobalKey` was the obvious candidate and it is not enough**: unique and idLookup, and
-present on three objects; `Code` behaves identically on ten more. **Tier 3 is the common
-case, and it is the junctions** — tiers, components, selling-model options, price book
-entries, the adjustment children — so the records a build skill creates most of are the
-ones that can carry no mark. Each declares **`marked_by`**, naming a record in the same spec
-that can carry one and that its required lookup points at.
-
-That inheritance is sound when the lookup is **create-only**. It **fails where the required
-parent is pre-existing** — a `ProductRelatedComponent` needs a `ParentProductId` that in a
-demo org is usually not ours. Prefer attaching to a parent this run also created. `Product2`
-has no standard upsert key at all, which makes products the most dangerous thing a spec can
-create in a loaded catalog.
+**`GlobalKey` was the obvious candidate and it is not enough**: unique and idLookup on
+three objects, with `Code` identical on ten more. **Tier 3 is the common case, and it is the
+junctions** — tiers, components, selling-model options, price book entries, the adjustment
+children — so the records a build skill creates most of can carry no mark. Each declares
+**`marked_by`**, naming a record in the same spec that can carry one and that its required
+lookup points at. That inheritance is sound when the lookup is **create-only** and **fails
+where the required parent is pre-existing**, so prefer a parent this run also created.
+`Product2` has no standard upsert key at all, which makes products the most dangerous thing
+a spec can create in a loaded catalog.
 
 ### `marked_by: log` — saying out loud that nothing proves authorship
 
@@ -419,10 +420,9 @@ Half the value of this skill, and each a rule the cycle enforces rather than adv
   everywhere here — a tier's schedule lookup, every product lookup on a component or bundle
   adjustment, both role categories on a relationship type. A correction path that assumes
   `update` works is wrong about the platform, not unlucky.
-- **Never set a read-only field**, such as a tier's selling-model projection or a
-  component's roles. Verify expects the platform to fill them.
-- **Teardown deletes from the log, never from a query.** "Everything matching the marker"
-  would catch a record someone else made with the same prefix.
+- **Never set a read-only field** — a tier's selling-model projection, a component's roles.
+- **Teardown chooses from the log, never from a query** — "everything matching the marker"
+  would catch somebody else's record — and then confirms the result by query.
 - **No catalog content invented into a demo org without saying so**, and **no transactions**.
 
 ## Without a shell
@@ -501,6 +501,5 @@ Per-object detail, with the counts behind the tier table, in
 
 Declare `writes: true`, say in your description that you write to an org, and name your
 preview, confirmation and teardown in your body. Do not re-implement the cycle: emit a spec
-and run it through these scripts. A build skill's job is knowing *what* should exist, which
-is domain doctrine; knowing how to put it there safely is this skill's job, and there should
-be one answer to that in the repository.
+and run it through these scripts. A build skill's job is knowing *what* should exist; knowing
+how to put it there safely is this skill's job, and there is one answer to that here.

@@ -9,7 +9,8 @@ The log is JSONL, one line per record, appended and flushed as it happens. Each
 line carries a `kind`:
 
     {"kind": "lookup",  "alias": ..., "object": ..., "id": ..., "where": {...}}
-    {"kind": "created", "alias": ..., "object": ..., "id": ..., "marker": ...}
+    {"kind": "created", "alias": ..., "object": ..., "id": ...}
+    plus "marker" only where the record itself carries the token
 
 Both kinds are recorded, because verify and teardown need to know which Id a
 lookup resolved to and must never re-resolve the key. Only `created` rows are

@@ -46,7 +46,7 @@ if not (_WRITER / "validate_spec.py").exists():
     raise SystemExit(2)
 sys.path.insert(0, str(_WRITER))
 
-from validate_spec import SpecError, parse  # noqa: E402
+from validate_spec import SpecError, parse, placeholder_error  # noqa: E402
 
 GROUP = "ProductComponentGroup"
 COMPONENT = "ProductRelatedComponent"
@@ -271,6 +271,12 @@ def main() -> int:
         doc = parse(args.spec.read_text(encoding="utf-8"))
     except SpecError as exc:
         print(f"[FAIL] {args.spec}\n    parse error: {exc}")
+        return 1
+
+    # Same gate, same sentence, in every skill that loads a spec.
+    pre = placeholder_error(doc)
+    if pre:
+        print(f"[FAIL] {args.spec}\n    {pre}")
         return 1
 
     errors: list[str] = []

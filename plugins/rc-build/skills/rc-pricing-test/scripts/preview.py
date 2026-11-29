@@ -81,6 +81,11 @@ def main() -> int:
           "deletes it at teardown")
     print()
 
+    # ---- the price book ----------------------------------------------------
+    book, book_error = P.price_book(doc, found)
+    if book_error:
+        errors.append(book_error)
+
     # ---- the lines ---------------------------------------------------------
     contrastable = 0
     for line in doc["lines"]:
@@ -88,7 +93,6 @@ def main() -> int:
         print(f"line @{alias}")
         prod_alias = P.ref(line["product"])
         psm_alias = P.ref(line["selling_model"])
-        book_alias = P.ref(line.get("price_book") or doc.get("price_book") or "")
         product = found.get(prod_alias)
         psm = found.get(psm_alias)
         if product is None or psm is None:
@@ -97,13 +101,8 @@ def main() -> int:
             print()
             continue
 
-        book = None
-        for lk in doc.get("lookups") or []:
-            if lk.get("object") == "Pricebook2" and lk.get("alias") in found:
-                book = found[lk["alias"]]
-                break
         if book is None:
-            errors.append("the spec declares no Pricebook2 lookup; a quote needs one")
+            print("    no price book; nothing further checked for this line")
             print()
             continue
 

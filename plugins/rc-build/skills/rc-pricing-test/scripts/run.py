@@ -109,10 +109,9 @@ def main() -> int:
         return 1
 
     # ---- the graph ---------------------------------------------------------
-    book = next((found[lk["alias"]] for lk in doc.get("lookups") or []
-                 if lk.get("object") == "Pricebook2" and lk.get("alias") in found), None)
-    if book is None:
-        P.die("the spec declares no Pricebook2 lookup")
+    book, book_error = P.price_book(doc, found)
+    if book_error:
+        P.die(book_error + " Tear down what the log holds.")
 
     records = [{"referenceId": "refQuote", "record": {
         "attributes": {"type": "Quote", "method": "POST"},

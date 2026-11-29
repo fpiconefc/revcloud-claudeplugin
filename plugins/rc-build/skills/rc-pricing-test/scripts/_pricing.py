@@ -31,7 +31,9 @@ if not (_WRITER / "_orgio.py").exists():
 sys.path.insert(0, str(_WRITER))
 
 import _orgio as org_io          # noqa: E402
-from validate_spec import SpecError, parse as _parse  # noqa: E402
+from validate_spec import (  # noqa: E402
+    SpecError, parse as _parse, placeholder_error,
+)
 
 OrgError = org_io.OrgError
 query = org_io.query
@@ -77,12 +79,9 @@ def load(path: Path) -> dict:
         raise SpecError(
             f"account.name must contain the marker token {token!r} when mode is "
             "'create', so a leftover account is identifiable as this run's")
-    placeholders = sorted(_placeholders(doc))
-    if placeholders:
-        raise SpecError(
-            "the spec still carries values from the example that have to be replaced: "
-            + ", ".join(placeholders)
-            + ". They belong to an org you do not have.")
+    pre = placeholder_error(doc)
+    if pre:
+        raise SpecError(pre)
     if not doc.get("lines"):
         raise SpecError("the spec creates no lines; there is nothing to price")
     for line in doc["lines"]:
@@ -94,25 +93,6 @@ def load(path: Path) -> dict:
                 f"line @{line['alias']}: no `expect` block. A run with nothing "
                 "declared in advance is not a test.")
     return doc
-
-
-PLACEHOLDER = re.compile(r"^<[^<>]+>$")
-
-
-def _placeholders(node) -> set:
-    """Values still in the example's <ANGLE-BRACKET> form. Catching them here
-    turns a confusing disagreement at preview into a sentence that says what to
-    replace."""
-    found = set()
-    if isinstance(node, dict):
-        for value in node.values():
-            found |= _placeholders(value)
-    elif isinstance(node, list):
-        for item in node:
-            found |= _placeholders(item)
-    elif isinstance(node, str) and PLACEHOLDER.match(node.strip()):
-        found.add(node.strip())
-    return found
 
 
 def ref(value):
@@ -154,6 +134,30 @@ def resolve_lookups(org: str, doc: dict) -> tuple[dict, list[str]]:
             errors.append(f"lookup @{alias}: more than one {obj} matches {clause}; "
                           "there is no 'pick the first' here")
     return found, errors
+
+
+def price_book(doc: dict, found: dict) -> tuple[dict | None, str | None]:
+    """The quote's price book: the spec's one and only Pricebook2 lookup.
+
+    The alias is not the handle -- call it what you like -- but there must be
+    exactly one. Two used to mean the first won and the other vanished without a
+    word, which is the kind of silence this repository keeps finding in platforms
+    and should not add one of its own.
+    """
+    books = [lk for lk in (doc.get("lookups") or [])
+             if lk.get("object") == "Pricebook2"]
+    if not books:
+        return None, ("the spec declares no Pricebook2 lookup, and a quote prices from "
+                      "a book. Add one; its alias does not matter.")
+    if len(books) > 1:
+        names = ", ".join("@" + str(b.get("alias")) for b in books)
+        return None, (f"the spec declares {len(books)} Pricebook2 lookups ({names}) and a "
+                      "quote prices from one book. Which one is not this skill's guess "
+                      "to make: leave exactly one.")
+    alias = books[0].get("alias")
+    if alias not in found:
+        return None, f"the Pricebook2 lookup @{alias} did not resolve"
+    return found[alias], None
 
 
 def selling_model_option(org: str, product_id: str, psm_id: str):

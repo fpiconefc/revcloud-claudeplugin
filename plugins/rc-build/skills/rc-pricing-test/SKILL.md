@@ -145,6 +145,14 @@ names to the same parser rather than growing a second one.
 **A line with no `expect` block is rejected.** A run with nothing declared in advance is
 not a test.
 
+**The price book is the spec's one `Pricebook2` lookup**, whatever it is called — the alias
+is not the handle. Declare two and that is an error naming both, because a quote prices from
+one book and choosing for you is not this skill's job. It used to take the first and drop
+the other without a word.
+
+A spec still carrying the example's `<ANGLE-BRACKET>` values is refused, by this skill and
+by every other skill here that loads a spec, with the same sentence.
+
 ## The cycle
 
 ### 1. preview — never skipped

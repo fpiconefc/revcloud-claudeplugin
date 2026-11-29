@@ -61,10 +61,17 @@ Decide which half of the pack answers the question before doing anything else.
 python3 scripts/check_staleness.py
 ```
 
-It reports the pack's age, the API version it was built against, and whether the live
-org's API version has moved past it. It makes no network calls beyond a single version
-probe. Treat anything older than one Salesforce release (roughly four months) as stale
-and offer to re-sweep. Do not silently use a stale pack.
+It reports, per check: the age of the docs sweep and of each org fingerprint, the API
+version each fingerprint was built against set beside the version that org reports now, and
+whether the published developer guide has changed since the sweep. The last two need the
+network and the `sf` CLI; `--offline` skips them and says it did.
+
+**A check it could not complete never reports fresh.** It reports `unknown` with the reason
+— an SSL failure, an unauthenticated org, a fingerprint written before the API version was
+recorded — and the overall verdict becomes UNKNOWN, exit 3. That is not a pass: say which
+parts you could not verify. Anything older than one Salesforce release (roughly four months)
+is stale, exit 1. Do not silently use a stale pack, and do not silently use an unverified
+one.
 
 If the pack does not exist, build it: run step 2 and step 3 before answering anything.
 
