@@ -276,7 +276,7 @@ them as differences when the platform fills them in.
 ## What verify has to tolerate
 
 Field-by-field comparison between the spec and the org will differ for reasons that are
-not errors. From the two build skills written so far:
+not errors. From the three build skills written so far:
 
 - **Read-only projections fill themselves in.** A `PriceAdjustmentTier` comes back with
   **five** fields the spec never set — `AdjustmentType`, `ScheduleType`, `SellingModelType`,
@@ -289,8 +289,16 @@ not errors. From the two build skills written so far:
   and name continuity is not evidence that nothing ran.
 - **Labels are not values.** `PricingTermUnit` value `Annual` is labelled "Years"; every
   one of the nine role values differs from its label. Compare API values.
-- **Defaults appear.** `QuantityScaleMethod` defaults to `Proportional`,
-  `IsComponentRequired` and friends to `false`.
+- **Defaults appear.** The boolean flags on a component arrive `false` when the spec did
+  not set them.
+- **A write can be accepted and discarded, which is not a default appearing.**
+  `QuantityScaleMethod` was listed here as defaulting to `Proportional`. It does not.
+  PLATFORM (v68, observed 2026-11-27): sent on a component with `IsQuantityEditable: true`
+  the value is discarded and the field stores **null**; a later update does not stick
+  either. With `IsQuantityEditable: false` the same value persists. So a verify comparing a
+  spec that sets both will report the difference on every run forever, and the fix is the
+  spec, not the comparison. Do not add it to the tolerated list: it is a finding each time
+  until the spec stops sending it. `rc-bundles-build` refuses the combination up front.
 - **Numbers normalise.** A `double` sent as `5` returns as `5.0`.
 - **Datetimes come back in a different notation.** `2027-01-01T00:00:00.000Z` sent returns as
   `2027-01-01T00:00:00.000+0000`: identical instant, different string, and a literal
