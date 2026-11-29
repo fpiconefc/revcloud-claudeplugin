@@ -78,8 +78,6 @@ records:
       Name: RCW-20261126-A Support
       Code: RCW-20261126-A-support
       ParentProductId: '@platform_bundle'
-      MinBundleComponents: 0
-      MaxBundleComponents: 1
 ```
 
 ### Why references are `@alias` and not Ids
@@ -120,15 +118,12 @@ in the template above is one. The rules are short, and two of them are absolute.
 
 On many objects nothing guarantees the `where` field is unique — `Product2.ProductCode` is
 `unique: false, idLookup: false`, PLATFORM (v68 describe). The validator classifies each
-lookup as a **stable** key or a **soft** one and allows both, since refusing soft keys would
-rule out products entirely. A soft key warns **once per lookup rather than once per
-reference**, and **apply pins the resolved Id in the log** so verify and teardown never re-run
-the clause. `references/marking-and-idempotency.md` has the reasoning and the 13 objects with
-a standard stable key.
-
-With lookups available, a literal Id in a spec is not forbidden but is now genuinely rare,
-and the validator still warns on each one — telling you to declare it as a lookup instead.
-When that warning appears, it means something.
+lookup **stable** or **soft** and allows both, since refusing soft keys would rule out
+products entirely; a soft key warns **once per lookup rather than once per reference**, and
+**apply pins the resolved Id in the log** so verify and teardown never re-run the clause.
+`references/marking-and-idempotency.md` has the reasoning and the 13 objects with a stable
+key. A literal Id is not forbidden and is now genuinely rare, and the validator still warns
+on each one, so when that warning appears it means something.
 
 ## The cycle
 
@@ -287,6 +282,21 @@ Teardown is confirmed like apply, and reports what it could not remove —
 `AttributeAdjustmentCondition` cannot be deleted at all, and anything whose delete fails stays
 listed so a human can finish the job.
 
+### The org is the authority, not the reply
+
+Teardown's rule has a mirror image and both were found the same way, by asking the org
+instead of believing a reply. A delete that came back as a well-formed refusal was read as a
+deletion, and teardown reported four removals that never happened.
+
+The inverse turned up on 2026-11-27 — PLATFORM (v68, observed), unvalidated on one org. A
+transaction API returned `isSuccess: false` **together with a populated record Id**, twice
+in one session, and with an empty one a third time: the parent had saved and the child was
+then refused and rolled back. **A reported failure can have created records.**
+
+**So what decides whether a record is logged for teardown is that an Id came back, not that
+the call declared itself successful.** Log on the Id; treat the verdict as a hint; ask the
+org what it actually holds.
+
 ### The four scripts
 
 One per phase. No third-party dependencies; `sf` is a subprocess and `--json` is how Ids are
@@ -388,24 +398,20 @@ Half the value of this skill, and each a rule the cycle enforces rather than adv
 
 - **Preview before apply, always.** No path writes without a preview a human has read, and
   **confirmation is per preview** — editing the spec voids it.
-- **Never modify or delete a record this run did not create.** Preview reports and stops; it
-  never assumes it may overwrite. This protects demo material and has no exceptions. A record
-  reached through `lookups` is the same rule from the other side: referenced, never written,
-  logged only as `kind: lookup`, which teardown skips.
+- **Never modify or delete a record this run did not create.** Preview reports and stops,
+  with no exceptions. A record reached through `lookups` is the same rule from the other
+  side: referenced, never written, logged `kind: lookup`, which teardown skips.
 - **A lookup resolves to exactly one record or preview fails**; zero and two are both errors.
 - **Applying twice cannot duplicate, and a mixed spec cannot be re-applied at all.** Preview
   classifies a keyed record as a no-op or a conflict; unkeyed children cannot be classified,
   so a spec holding both is stopped and the correction stays teardown then re-apply. Skip
-  preview and the unique index refuses the insert with `DUPLICATE_VALUE`, writing no
-  `created` row.
+  preview and the unique index refuses the insert, writing no `created` row.
 - **A true upsert is deliberately absent**, because its update branch would modify a record
-  a different run created, which the ownership rule forbids. See
-  `references/marking-and-idempotency.md`.
+  a different run created, which the ownership rule forbids.
 - **Some objects are stronger than their tier suggests, in a narrow scope.**
   `PriceAdjustmentTier` has no marker, yet the platform refuses a tier overlapping another
-  under the same schedule, so an identical tier spec cannot duplicate — guaranteed by the
-  platform, not the cycle. Tiers with different ranges coexist, so this is not general
-  idempotency and must not be quoted as such.
+  under the same schedule, so an identical tier spec cannot duplicate. Tiers with different
+  ranges coexist, so this is not general idempotency and must not be quoted as such.
 - **Nothing is ever updated, including a record this run created.** There is no update phase;
   see above for the inactive-then-activate case and how it is handled outside the cycle.
 - **Correction is delete-and-recreate, as the normal case.** Create-only fields are
@@ -416,28 +422,25 @@ Half the value of this skill, and each a rule the cycle enforces rather than adv
   component's roles. Verify expects the platform to fill them.
 - **Teardown deletes from the log, never from a query.** "Everything matching the marker"
   would catch a record someone else made with the same prefix.
-- **No catalog content invented into a demo org without saying so**, and **no transactions**
-  — see **Scope** above.
+- **No catalog content invented into a demo org without saying so**, and **no transactions**.
 
 ## Without a shell
 
-claude.ai has no shell, and the connector has `createSobjectRecord`, `updateSobjectRecord`
-and `deleteSobjectRecord`, so the whole cycle is executable from a chat session by hand.
-That makes the guardrails matter more, not less: there is no script in that branch, and the
-log is a transcript rather than a file. `references/without-a-shell.md` has the four phases
-written out for it, and the one weakness that branch has.
-
-`updateSobjectRecord` is available here and is **not** part of this cycle; see below.
+claude.ai has no shell, and the connector has `createSobjectRecord` and
+`deleteSobjectRecord`, so the whole cycle is executable from a chat session by hand. The
+guardrails then matter more, not less: no script enforces them there and the log is a
+transcript rather than a file. `references/without-a-shell.md` has the four phases written
+out for that branch and the one weakness it has. `updateSobjectRecord` is available and is
+**not** part of this cycle; see below.
 
 ## There is no update path, and that is deliberate
 
 Apply creates; correction deletes and recreates. **No phase modifies a record, including one
 this run created**, and the rule is absolute rather than a default with exceptions, because
 "update is fine when I am sure" is how a cycle stops being reversible. The one case that
-argues against it — create a schedule inactive, load its tiers, then activate so the
-configuration is never live half-built — is out of scope: build it inactive, preview, apply,
-verify, and have a person flip the field having read the output.
-`references/marking-and-idempotency.md` has the reasoning.
+argues against it — create a schedule inactive, load its tiers, then activate so it is never
+live half-built — is out of scope: build it inactive, run the cycle, and have a person flip
+the field having read the output. `references/marking-and-idempotency.md` has the reasoning.
 
 ## Verified anchors
 
@@ -478,9 +481,8 @@ Per-object detail, with the counts behind the tier table, in
 - **Upsert-on-key is still unproven.** A *duplicate insert* on `GlobalKey` is refused by the
   platform's index, naming the colliding record; re-running the same spec stopped with
   `DUPLICATE_VALUE` and created nothing — no duplicate, and no no-op either.
-- **Autonumbered names do not reset when records are deleted.** A failed or torn-down apply
-  leaves gaps in sequences like `PAT-00000000nn`. Harmless, but the org is not byte-identical
-  after a teardown — do not read name continuity as evidence that nothing ran.
+- **Autonumbered names do not reset when records are deleted.** A torn-down apply leaves
+  gaps in sequences like `PAT-00000000nn`, so name continuity is not evidence nothing ran.
 - **Whether deleting `AttributeBasedAdjRule` cascades to its conditions.** The conditions
   cannot be deleted directly and nothing says what happens to them, so a spec creating them
   is not known to be cleanly reversible.
@@ -488,12 +490,10 @@ Per-object detail, with the counts behind the tier table, in
   how likely it is with one operator is a guess.
 - **Whether the no-op was tested against a record another run created.** It was exercised
   against one the *same* spec had just applied — the easy case, since the values came from
-  one file. A record built by a different run, or edited by a person into a matching state,
-  was not tried. The conflict state was reached by editing the spec rather than the org:
-  the same comparison, different provenance.
+  one file; and the conflict state was reached by editing the spec rather than the org.
 - **What the platform normalises, beyond what these runs showed.** The datetime rewriting
   and the five tier projections were observed; the rest of the expected-difference list is
-  assembled from field metadata. Treat it as a starting point and add to it.
+  assembled from field metadata, so treat it as a starting point.
 - **The 17/22/70 split counts the objects this pack seeds**, four on org-local custom fields.
   Another org splits differently, which is why the validator reads the target org's describes.
 

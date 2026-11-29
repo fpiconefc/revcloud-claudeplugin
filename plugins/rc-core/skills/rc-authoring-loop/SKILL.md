@@ -1,6 +1,6 @@
 ---
 name: rc-authoring-loop
-version: '0.2.0'
+version: '0.3.0'
 description: "The authoring discipline for this repository. Read this BEFORE writing, editing or reviewing any rc-* skill, and before adding anything to the knowledge pack's notes/. It defines the loop every skill is written through — scope, ground, draft, verify claim by claim against the pack, record the deltas, review — and the provenance rules that keep a skill from asserting Revenue Cloud facts it cannot support. Use for \"write a new skill\", \"add a skill to rc-build / rc-migrate / rc-labs / rc-accelerate\", \"review this SKILL.md\", \"is this skill ready to commit\", \"how do we write skills here\", \"lint the skills\", \"record what I learned in the pack\", and whenever a contributor or another agent is about to author content for this repo. Not for answering Revenue Cloud questions or building the knowledge pack itself (that is rc-context-pack), and not for configuring an org."
 ---
 
@@ -163,6 +163,25 @@ one stays manual, and the rule is:
 Watch particularly for a total that spans **two fields holding the same vocabulary**. A
 picklist projected onto another object does not double the vocabulary, and counting both
 copies is the easiest way to produce a confident wrong number.
+
+#### Take the baseline before the first write
+
+A count offered as evidence is taken **before the first apply**, and any count taken after
+one excludes what the run created. Otherwise the run is inside its own sample.
+
+It cost a published number here. *"`IsQuantityEditable: true` goes with a null scale method
+in 87 cases out of 87"* was wrong: the figure is 85 of 85. The two extra rows were
+components that same run had just created, carrying the very rule the count was offered as
+evidence for. Re-querying after teardown gave the clean figure, and the correlation survived
+— which is luck, not method.
+
+This is a cousin of *a write cycle is not verified by its own logs*, and the difference
+matters because the fixes are different. There the datum is **false**: a teardown reported
+deletions that never happened, and asking the org replaced a lie with the truth. Here every
+datum is **true** and the sample is contaminated; asking the org again proves nothing,
+because the run's own records answer the query too. The fix is a baseline taken earlier, or
+a filter that excludes the run. Neither rule does the other's job, so a skill that follows
+only one of them can still publish a confident wrong number.
 
 #### No catalog data in a SKILL.md
 
