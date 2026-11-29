@@ -39,6 +39,9 @@ ALIAS = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 RECORD_KEYS = {"alias", "object", "key", "marked_by", "fields"}
 LOOKUP_KEYS = {"alias", "object", "where"}
 LIST_SECTIONS = ("records", "lookups")
+# A record may declare `marked_by: log` to say, explicitly, that nothing on or above
+# it proves authorship. It is an opt-in: the shape of a record never earns it.
+LOG_ONLY = "log"
 REQUIRED_META = ("target", "author", "created", "purpose", "marker")
 
 
@@ -290,6 +293,11 @@ def check(doc: dict, describe_dir: Path | None) -> tuple[list[str], list[str], l
             errors.append(f"{where}: no alias")
             continue
         where = f"lookup {i} ({alias})"
+        if str(alias) == LOG_ONLY:
+            errors.append(
+                f"{where}: {LOG_ONLY!r} is reserved; `marked_by: {LOG_ONLY}` means the "
+                "run log, not a record. Rename this one."
+            )
         if not ALIAS.match(str(alias)):
             errors.append(f"{where}: alias must match {ALIAS.pattern}")
         if alias in lookups:
@@ -339,6 +347,11 @@ def check(doc: dict, describe_dir: Path | None) -> tuple[list[str], list[str], l
             errors.append(f"{where}: no alias")
             continue
         where = f"record {i} ({alias})"
+        if str(alias) == LOG_ONLY:
+            errors.append(
+                f"{where}: {LOG_ONLY!r} is reserved; `marked_by: {LOG_ONLY}` means the "
+                "run log, not a record. Rename this one."
+            )
         if not ALIAS.match(str(alias)):
             errors.append(f"{where}: alias must match {ALIAS.pattern}")
         if alias in seen or alias in lookups:
@@ -381,7 +394,9 @@ def check(doc: dict, describe_dir: Path | None) -> tuple[list[str], list[str], l
         declared_key = rec.get("key")
         marked_by = rec.get("marked_by")
 
-        if marked_by and marked_by not in seen:
+        if marked_by == LOG_ONLY:
+            pass  # handled in the tier-3 branch; it is an opt-in, never a default
+        elif marked_by and marked_by not in seen:
             if marked_by in lookups:
                 errors.append(
                     f"{where}: marked_by names @{marked_by}, which is a lookup. Authorship "
@@ -392,6 +407,13 @@ def check(doc: dict, describe_dir: Path | None) -> tuple[list[str], list[str], l
                 errors.append(
                     f"{where}: marked_by names @{marked_by}, which no record declares"
                 )
+
+        if marked_by == LOG_ONLY and tier in ("1", "2"):
+            errors.append(
+                f"{where}: {obj} can carry a marker of its own, so {LOG_ONLY!r} is not "
+                "available to it. Log-only exists for records that cannot be marked at "
+                "all, not as a way of skipping a marker that is possible."
+            )
 
         if tier == "1":
             if not declared_key:
@@ -421,11 +443,38 @@ def check(doc: dict, describe_dir: Path | None) -> tuple[list[str], list[str], l
         elif tier == "3":
             if declared_key:
                 errors.append(f"{where}: {obj} has no unique key; remove `key:`")
-            if not marked_by:
+            if marked_by == LOG_ONLY:
+                # The opt-in is not an escape from marking where marking is possible:
+                # if this spec also creates something the record points at, inherit.
+                inheritable = sorted(
+                    m.group(1) for m in (
+                        REFERENCE.match(v) for v in fields.values()
+                        if isinstance(v, str)
+                    ) if m and m.group(1) in seen
+                )
+                if inheritable:
+                    errors.append(
+                        f"{where}: marked_by is {LOG_ONLY!r}, but this spec also creates "
+                        f"@{inheritable[0]}, which this record points at. Inherit "
+                        f"authorship from it: `marked_by: {inheritable[0]}`. Log-only is "
+                        "for a parent that already existed."
+                    )
+                else:
+                    warnings.append(
+                        f"{where}: authorship is log-only. This record carries no marker "
+                        "and hangs off something this run did not create, so the run log "
+                        f"at `--log` is the only proof that this run made it. Lose the "
+                        "log and it cannot be told apart from a record that was always "
+                        "there, by this skill or by a person. Teardown from that log is "
+                        "then the only way back."
+                    )
+            elif not marked_by:
                 errors.append(
                     f"{where}: {obj} cannot carry a marker on the record, so it must "
                     "declare `marked_by:` naming a record in this spec that can. "
-                    "Without it, only the run log would prove authorship."
+                    "Without it, only the run log would prove authorship. If the parent "
+                    f"already existed and no marker is possible, declare "
+                    f"`marked_by: {LOG_ONLY}` and read what the warning says it costs."
                 )
         else:
             warnings.append(
@@ -636,6 +685,8 @@ def main() -> int:
         for i, rec in enumerate(planned, start=1):
             tier, _ = marking_tier(describe_dir, rec.get("object", ""))
             route = {"1": "key", "2": "Name", "3": "marked_by"}.get(tier, "?")
+            if rec.get("marked_by") == LOG_ONLY:
+                route = "the run log alone"
             print(f"  {i:3d}. {rec['object']:<30s} @{rec['alias']:<22s} marked by {route}")
             for fname, value in (rec.get("fields") or {}).items():
                 shown = repr(value)

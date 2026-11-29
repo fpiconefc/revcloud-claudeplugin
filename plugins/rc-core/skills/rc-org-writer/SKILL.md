@@ -1,6 +1,6 @@
 ---
 name: rc-org-writer
-version: '0.1.0'
+version: '0.2.0'
 writes: true
 description: "The contract every skill that writes to a Revenue Cloud org must follow: the YAML spec format, the preview / apply / verify / teardown cycle, how a created record is marked so it can be found again, idempotency, and why create-only fields make correction a delete-and-recreate. Read this BEFORE any skill creates, updates or deletes a record in an org, and before writing a build skill that will. Use for \"create these records in the org\", \"apply this configuration\", \"load a price adjustment schedule\", \"build it in the sandbox\", \"undo what you just created\", \"clean up the demo org\", \"is this safe to run twice\", \"how do we write to an org here\". This skill writes to an org, under the cycle below. Not for running transactions or reading what a quote priced, and not for domain doctrine (rc-catalog-selling-models, rc-pricing-adjustments, rc-bundles)."
 ---
@@ -41,13 +41,12 @@ adjustment landed on `QuoteLinePriceAdjustment` — none of that is here. Those 
 configuration DML is reversible by deleting records, while a transaction creates assets and
 billing schedules whose removal is a different problem this contract does not cover.
 
-The working target is a **demo org** with catalogs, selling models, components and billing
-schedules loaded and in use. The risk there is not breaking production; it is **dirtying or
-overwriting demo material** — leaving half-built records in a catalog someone is about to
-present, or editing a record that was already doing a job. That is why teardown is not an
-extra. Teardown is what turns a demo org into a repeatable test bench: a spec that applies
-and tears down cleanly can run on a Monday and again on a Friday, and the org is the same
-org afterwards.
+The working target is a **demo org** with catalogs, selling models and billing schedules
+loaded and in use. The risk there is not breaking production; it is **dirtying or
+overwriting demo material** — half-built records in a catalog someone is about to present,
+or a record edited that was already doing a job. That is why teardown is not an extra: it
+turns a demo org into a repeatable test bench, where a spec can run on a Monday and again
+on a Friday and leave the same org behind.
 
 ## The spec
 
@@ -85,21 +84,17 @@ records:
 A spec is written before anything exists, so it cannot name Ids: the platform assigns them
 during apply. Every relationship is declared against an `alias` another entry carries and
 written `@alias` wherever an Id would go. A Salesforce Id can never begin with `@`, so a
-reference is impossible to confuse with a literal — which is what lets the validator flag a
-literal Id as the mistake it usually is. `references/marking-and-idempotency.md` records why
-YAML's own anchors are the wrong tool here, and why the spec is a constrained subset rather
-than general YAML.
+reference cannot be confused with a literal, which is what lets the validator flag a literal
+Id as the mistake it usually is. `references/marking-and-idempotency.md` records why YAML's
+own anchors are the wrong tool, and why the spec is a constrained subset.
 
 ### `lookups` — naming records that already exist
 
-Most specs attach to something already in the org. A bundle spec needs `ParentProductId` and
-`ChildProductId` on every component, pointing at products nobody is creating; ten components
-is twenty such references.
-
-Writing those as literal Ids breaks two things at once. The spec stops being portable — Ids
-differ between sandbox and production, so a spec pinned to them runs in exactly one org,
-which defeats half the reason for having a spec at all. And it buries the warning: a check
-that fires twenty times on a correct spec teaches people to ignore the validator.
+Most specs attach to something already in the org — ten components is twenty references to
+products nobody is creating. Writing those as literal Ids breaks two things at once. The
+spec stops being portable, since Ids differ between sandbox and production. And it buries
+the warning: a check that fires twenty times on a correct spec teaches people to ignore the
+validator.
 
 So a pre-existing record is declared under `lookups`, by a stable key rather than an Id, and
 referenced with the same `@alias` syntax as anything the spec creates — the `lookups` block
@@ -155,19 +150,17 @@ three states**, not two.
 | exists and **matches** field for field | reports a **no-op**, exits 0, writes nothing |
 | exists and **differs** | **stops**, naming every differing field with both values |
 
-Query-then-compare: it only reads, so it never writes over a record the run does not own, and
-the third state is exactly what an upsert would have overwritten silently. The comparison is
-`verify.py`'s applied before a create instead of after, imported from `_orgio.py` by both.
+Query-then-compare: it only reads, so it never writes over a record the run does not own,
+and the third state is what an upsert would have overwritten silently. The comparison is
+`verify.py`'s, applied before a create instead of after and imported by both.
 
 #### Can a spec be re-applied?
 
 **For most specs, no, and the correction is still teardown then re-apply.** The reason is the
-shape, not an edge case.
-
-A build skill generates **a keyed parent with unkeyed children**: a schedule and its tiers, a
-group and its components. The parent can be classified; the children carry nothing to find
-them by — tier 3, where the log is the only authority — so they cannot be, and apply
-would create them a second time.
+shape, not an edge case. A build skill generates **a keyed parent with unkeyed children**: a
+schedule and its tiers, a group and its components. The parent can be classified; the
+children carry nothing to find them by — tier 3, where the log is the only authority — so
+apply would create them a second time.
 
 Preview therefore stops on that mixture rather than reporting a clean no-op. **What the three
 states buy for a mixed spec is a legible error naming the situation, in place of a
@@ -195,9 +188,8 @@ python3 plugins/rc-core/skills/rc-org-writer/scripts/apply.py <spec.yaml> \
 
 Creates the records in the dependency order preview printed. It runs **only** after a human
 has seen the preview and said yes to that specific preview; `--confirm` stands for that, and
-apply refuses without it. Not "yes to writing in general",
-not a confirmation carried over from an earlier run: the preview and the confirmation are a
-pair, and changing the spec voids the confirmation.
+apply refuses without it. Not "yes to writing in general", not a confirmation carried over
+from an earlier run: preview and confirmation are a pair, and editing the spec voids it.
 
 **The log is written as each record is created, not at the end.** One line per record, flushed
 immediately:
@@ -210,24 +202,22 @@ applied/<spec-name>-<utc-timestamp>.jsonl
 
 **Both kinds are recorded; only one is ever deleted.** A lookup is logged because verify and
 teardown need the Id it resolved to and must never re-run the `where`; it is not deleted
-because teardown filters on `kind: created`. Two different statements, which this body used
-to blur into "lookups never enter the log".
+because teardown filters on `kind: created`. Two statements this body used to blur into one.
 
-Per record, because the run that matters is the one that fails halfway. A log written at the
-end leaves an interrupted apply with records in the org and no record of them — which is
-exactly the state teardown exists to prevent.
+Per record, because the run that matters is the one that fails halfway: a log written at the
+end leaves an interrupted apply with records in the org and no record of them.
 
 **Append-and-flush narrows that window to one record; it does not close it.** Between a
 create returning an Id and the log line reaching disk, the record exists and the log does not
 know it, so a kill exactly there leaves one orphan. Irreducible without a transaction the
 platform does not offer: after an interrupted apply, query the target object for the marker
-before re-running. It is one record, and the plan named which object.
+before re-running — it is one record, and the plan named which object.
 
 **If a create fails, apply stops**, and the first hand-driven run is why that is a rule
 rather than an assumption: a failed create did not stop the sequence, the following creates
 ran anyway, and two log lines were written with an empty Id. A log that lies is worse than no
-log, because teardown believes it. Apply stops at the first error and **writes no log line
-for a create that returned no Id**. It does not roll back what it made — the log plus
+log, because teardown believes it. So apply stops at the first error and **writes no log
+line for a create that returned no Id**. It does not roll back what it made: the log plus
 teardown is the rollback, and that is a separate, confirmed decision.
 
 ### 3. verify — read it back and compare
@@ -271,16 +261,13 @@ because the log is the only thing that knows what this run made. `--dry-run` pri
 and stops.
 
 It is **idempotent over its own log**: a record already gone is reported as such, not as an
-error, so an interrupted teardown runs again cleanly and the same log twice deletes nothing
-the second time. It deduplicates on Id, because a log can carry one record twice when a
-command block is pasted twice — which is how that was found.
+error, so an interrupted teardown runs again cleanly. It deduplicates on Id, because a log
+can carry one record twice when a command block is pasted twice — how that was found.
 
 Reverse order because the dependencies that forced the apply order still hold: a schedule
-cannot go while its tiers point at it.
-
-Teardown is confirmed like apply, and reports what it could not remove —
-`AttributeAdjustmentCondition` cannot be deleted at all, and anything whose delete fails stays
-listed so a human can finish the job.
+cannot go while its tiers point at it. Teardown is confirmed like apply, and reports what it
+could not remove — `AttributeAdjustmentCondition` cannot be deleted at all, and anything
+whose delete fails stays listed so a human can finish the job.
 
 ### The org is the authority, not the reply
 
@@ -300,8 +287,7 @@ org what it actually holds.
 ### The four scripts
 
 One per phase. No third-party dependencies; `sf` is a subprocess and `--json` is how Ids are
-captured. `_orgio.py` holds what apply, verify and teardown share — the `sf` calls, the log,
-`@alias` resolution, the datetime comparison — and is not run directly.
+captured. `_orgio.py` holds what apply, verify and teardown share and is not run directly.
 
 | Script | Phase | Touches the org |
 |---|---|---|
@@ -386,9 +372,24 @@ that can carry one and that its required lookup points at.
 
 That inheritance is sound when the lookup is **create-only**. It **fails where the required
 parent is pre-existing** — a `ProductRelatedComponent` needs a `ParentProductId` that in a
-demo org is usually not ours — and there **the log is the only evidence**. Prefer attaching
-to a parent this run also created. `Product2` has no standard upsert key at all, which makes
-products the most dangerous thing a spec can create in a loaded catalog.
+demo org is usually not ours. Prefer attaching to a parent this run also created. `Product2`
+has no standard upsert key at all, which makes products the most dangerous thing a spec can
+create in a loaded catalog.
+
+### `marked_by: log` — saying out loud that nothing proves authorship
+
+Where the parent already existed and the object admits no marker, **there is no marker, and
+the record must say so**: `marked_by: log`. The validator then warns instead of erroring,
+and the warning states the cost rather than the omission — the run log is the only proof
+this run made the record, a lost log leaves it indistinguishable from one that was always
+there, and teardown from that log is the only way back.
+
+**It is an opt-in and never a deduction.** A tier-3 record under a pre-existing parent that
+does not declare it stays a hard error, because a check that disappears when a spec happens
+to be shaped a certain way is not a check. It is **not** a way out of marking where marking
+is possible: declaring it on an object that can carry a marker is an error, and so is
+declaring it on a record whose parent this same spec creates — inherit from that parent
+instead. The alias `log` is reserved.
 
 `references/marking-and-idempotency.md` works all of this through per object.
 
@@ -447,14 +448,14 @@ the field having read the output. `references/marking-and-idempotency.md` has th
 Per-object detail, with the counts behind the tier table, in
 `references/marking-and-idempotency.md`.
 
-- **PLATFORM (v68 describe)** — of the 109 objects the pack seeds, 17 have a createable, unique,
-  idLookup field; 22 have no such field but a createable `Name`; 70 have neither. `GlobalKey`
-  is createable, updateable, unique, idLookup and 80 characters on `PriceAdjustmentSchedule`,
-  `Pricebook2` and `ProductRelationshipType`, and appears on no other object in the pack.
-  `Code` has the same properties on 10 objects.
+- **PLATFORM (v68 describe)** — of the 109 objects the pack seeds, 17 have a createable,
+  unique, idLookup field; 22 have no such field but a createable `Name`; 70 have neither.
+  `GlobalKey` is createable, updateable, unique, idLookup and 80 characters on
+  `PriceAdjustmentSchedule`, `Pricebook2` and `ProductRelationshipType` and on no other
+  object in the pack; `Code` has the same properties on 10 objects.
 - **PLATFORM (v68 describe)** — `Product2.ExternalId`, `.ProductCode` and
-  `.StockKeepingUnit` are createable and updateable with `unique: false` and
-  `idLookup: false`; `Product2.Name` is idLookup and not unique.
+  `.StockKeepingUnit` are createable and updateable with `unique: false, idLookup: false`;
+  `Product2.Name` is idLookup and not unique.
 - **PLATFORM (v68 describe)** — `PriceAdjustmentTier.PriceAdjustmentScheduleId`
   is createable and not updateable, so a tier cannot be reparented.
 - **PLATFORM (v68 describe)** — `ProductRelatedComponent.Name` is not createable;
@@ -484,8 +485,7 @@ Per-object detail, with the counts behind the tier table, in
 - **Autonumbered names do not reset when records are deleted.** A torn-down apply leaves
   gaps in sequences like `PAT-00000000nn`, so name continuity is not evidence nothing ran.
 - **Whether deleting `AttributeBasedAdjRule` cascades to its conditions.** The conditions
-  cannot be deleted directly and nothing says what happens to them, so a spec creating them
-  is not known to be cleanly reversible.
+  cannot be deleted directly, so a spec creating them is not known to be reversible.
 - **Whether tier-2 query-then-skip is adequate in practice.** The race is real in principle;
   how likely it is with one operator is a guess.
 - **Whether the no-op was tested against a record another run created.** It was exercised
@@ -494,8 +494,8 @@ Per-object detail, with the counts behind the tier table, in
 - **What the platform normalises, beyond what these runs showed.** The datetime rewriting
   and the five tier projections were observed; the rest of the expected-difference list is
   assembled from field metadata, so treat it as a starting point.
-- **The 17/22/70 split counts the objects this pack seeds**, four on org-local custom fields.
-  Another org splits differently, which is why the validator reads the target org's describes.
+- **The 17/22/70 split counts the objects this pack seeds**, four on org-local custom
+  fields; another org splits differently, which is why the validator reads its describes.
 
 ## For a build skill that uses this one
 

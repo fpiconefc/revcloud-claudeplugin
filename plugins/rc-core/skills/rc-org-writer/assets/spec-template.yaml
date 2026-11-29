@@ -71,6 +71,12 @@ records:
   # from here is required and create-only. Authorship is then inherited and
   # cannot be reassigned. It may never name a lookup: a pre-existing record
   # carries no marker of ours.
+  #
+  # Where the parent ALREADY EXISTED there is no such record, and the spec says
+  # so out loud with `marked_by: log`. That is an opt-in, not a fallback: the
+  # validator still errors on a tier-3 record that declares nothing. What it
+  # costs is in the warning -- the run log becomes the only proof this run made
+  # the record, and teardown from that log the only way back.
   - alias: support_component
     object: ProductRelatedComponent
     marked_by: support_group

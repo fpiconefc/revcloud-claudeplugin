@@ -92,6 +92,28 @@ hangs off something that is not, so nothing on or above the record proves author
 those, the log is the only evidence, and the spec should prefer attaching to a group this
 run also created.
 
+### `marked_by: log`, for when there is nothing to inherit from
+
+Inheritance needs a markable record in the same spec. A tier-3 record whose required parent
+already existed has none — a `PriceAdjustmentTier` added to a schedule somebody else made,
+a `ProductRelatedComponent` hung on a product from the catalog. The spec declares
+`marked_by: log` and the validator warns rather than errors.
+
+The warning states what is lost, because that is the decision being made: the record carries
+no marker, the run log is the only proof that this run created it, a lost log leaves it
+indistinguishable from a record that was always there, and teardown from that log is the
+only way back.
+
+Three rules keep it from becoming the easy default.
+
+| | |
+|---|---|
+| **it is never inferred** | a tier-3 record under a pre-existing parent that declares nothing is still a hard error. A check that vanishes on the shape of a record is not a check |
+| **not available where marking is possible** | declaring it on a tier-1 or tier-2 object is an error |
+| **not a way around inheritance** | declaring it on a record whose parent this same spec creates is an error, naming the alias to inherit from instead |
+
+The alias `log` is reserved, so `marked_by: log` can never be read as naming a record.
+
 ### `AttributeAdjustmentCondition` cannot be deleted
 
 Per the developer guide, its supported calls omit `delete()` and `undelete()`, while its
