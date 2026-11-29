@@ -24,7 +24,7 @@ Doctrine, from rc-pricing-adjustments:
   4. Only a schedule type that reads tiers may have them.
   5. AdjustmentMethod is stated, never left to its default: Range and Slab give
      different prices from identical tiers.
-  6. No gaps between consecutive tiers.
+  6. No gaps between consecutive tiers. Platform-enforced, observed 2026-11-29.
   7. All tiers under one schedule share a selling model, unless `purpose` says
      the mix is deliberate.
 
@@ -162,7 +162,9 @@ def check_tiers(doc: dict, errors: list[str], warnings: list[str]) -> None:
                 errors.append(
                     f"tiers @{prev_alias} and @{cur_alias} leave a gap between {upper:g} "
                     f"and {lower:g}. Consecutive tiers step by one: @{cur_alias} starts at "
-                    f"{upper + 1:g}."
+                    f"{upper + 1:g}. The platform refuses the gap: \"When there are two "
+                    "price adjustment tiers with the same effective date range, the lower "
+                    "and upper bound values must be consecutive.\""
                 )
 
 

@@ -311,12 +311,14 @@ message names a parameter you cannot supply. Give the dates and the boundary.
 - **Everything observed here comes from one org and one day**, and none of it has been
   replicated on a second org. Under the pack's notes protocol it is unvalidated.
 - **Why a correctly configured tier did not apply to one product** while another product on
-  the same schedule priced correctly. The guess — that pricing reads a decision table which
-  has to be refreshed from Setup after tiers change — gained support on 2026-11-29: the
-  tiers that price are 78 days older than the ones that do not, and the entries behind both
-  are the same age. That rules out "written at the same moment, behaving differently"; it
-  does not show a decision table is the mechanism, since no refresh timestamp is visible
-  from SOQL and testing it means a Setup action this skill does not perform.
+  the same schedule priced correctly. Two explanations are alive: a refresh the tiers missed,
+  or their effective date alone. Timestamps taken 2026-11-29 favour neither outright — the
+  tiers that price are 78 days older than the ones that do not, which rules out "written at
+  the same moment, behaving differently" and nothing more. **The experiment that would
+  separate the two cannot be run here**: adding a tier to a live schedule requires
+  deactivating it, which is both a write to a record the run does not own and a plausible
+  trigger for the very refresh under test. It needs an org whose schedule can go off-line.
+  `notes/pricing-transactions.md` carries the design and the refusal.
 - **Whether `QuoteLinePriceAdjustment` rows ever appear** in an org where price waterfall
   persistence is switched on. The absence observed here may be that setting rather than a
   property of the engine.

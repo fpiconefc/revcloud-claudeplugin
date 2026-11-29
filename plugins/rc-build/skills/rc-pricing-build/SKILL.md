@@ -73,6 +73,11 @@ higher than the quantity you want the tier to include"* — and following it pro
 written 1–100, 100–200, 200–300, each sharing a bound with the next, which is exactly the
 shape the platform rejects. `rc-pricing-adjustments` Trap 1 has the evidence.
 
+A gap is refused as well, so the band is the only legal shape there is: *"When there are two
+price adjustment tiers with the same effective date range, the lower and upper bound values
+must be consecutive."* A floor above 1 is still allowed — the rule is about what sits between
+two tiers, not about covering every quantity from one upward.
+
 **This skill generates correct bounds rather than leaving the trap for the reader.** When a
 policy says "5% from 100, 10% from 251, 15% from 501", the bands are derived from the
 thresholds: each tier's `UpperBound` is the next threshold minus one, and the last is left
@@ -223,8 +228,24 @@ Those are different claims and the gap between them is where a pricing bug lives
 `rc-pricing-test` found one there: a schedule and tier that read correctly, on a product
 that priced at list anyway.
 
+## Loading into a schedule that is already live
+
+This skill creates the schedule and its tiers together, inactive, and leaves activation to a
+person — and that is not only prudence. PLATFORM (v68, observed 2026-11-29): a tier cannot be
+written while its schedule is active.
+
+> You can't update a price adjustment tier when there's an active price adjustment schedule.
+> Deactivate the schedule and try again.
+
+So **adding a band to a schedule somebody is already pricing from is not a spec this skill
+can run.** It means deactivating that schedule first, which modifies a record the run does
+not own and takes the configuration off-line in between. Say that before starting, and make
+it the customer's decision, not a step discovered halfway through an apply.
+
 ## Verified anchors
 
+- **PLATFORM (v68, observed)** — a tier cannot be written while its schedule is active, and
+  tiers sharing an effective date range must be consecutive — no gap between two of them.
 - **PLATFORM (v68, observed)** — a tier whose `LowerBound` equals the previous tier's
   `UpperBound` is refused as an overlap: *"The tiers must have unique effective date ranges
   and lower and upper bound value ranges."* Bounds are inclusive at both ends; the next tier
