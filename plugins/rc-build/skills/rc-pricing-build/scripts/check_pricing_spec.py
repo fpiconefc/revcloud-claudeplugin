@@ -18,13 +18,16 @@ Platform rules, each observed stopping a real apply on API v68:
   2. Every tier needs EffectiveFrom, although the describe has it nillable.
   3. The product must already be assigned to the selling model, through a
      ProductSellingModelOption the spec does not mention. Needs --target-org.
+  6. No gaps between consecutive tiers either: within one effective date range
+     the bounds must be consecutive. Written as doctrine, confirmed as platform
+     behaviour on 2026-11-29. Numbered 6 because it is implemented beside the
+     overlap half of check 1.
 
 Doctrine, from rc-pricing-adjustments:
 
   4. Only a schedule type that reads tiers may have them.
   5. AdjustmentMethod is stated, never left to its default: Range and Slab give
      different prices from identical tiers.
-  6. No gaps between consecutive tiers. Platform-enforced, observed 2026-11-29.
   7. All tiers under one schedule share a selling model, unless `purpose` says
      the mix is deliberate.
 

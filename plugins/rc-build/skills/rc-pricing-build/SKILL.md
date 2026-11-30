@@ -56,10 +56,11 @@ python3 plugins/rc-build/skills/rc-pricing-build/scripts/check_pricing_spec.py \
     <spec.yaml> --target-org <alias>
 ```
 
-Read-only. Run it **before** `validate_spec.py`, and both before apply. Seven checks in two
-groups, and the first three are platform rules that no describe expresses — each one observed
-stopping a real apply on API v68. Why a validator cannot derive them is `rc-org-writer`'s
-**The describe is not the contract**.
+Read-only. Run it **before** `validate_spec.py`, and both before apply. Seven checks:
+**checks 1, 2, 3 and 6 are platform rules** that no describe expresses, each observed
+stopping a real apply on API v68, and checks 4, 5 and 7 are doctrine. Check 6 was written as
+doctrine and turned out to be enforced — see below. Why a validator cannot derive any of the
+four is `rc-org-writer`'s **The describe is not the contract**.
 
 ### 1. Tier bounds are inclusive at both ends
 
@@ -73,10 +74,8 @@ higher than the quantity you want the tier to include"* — and following it pro
 written 1–100, 100–200, 200–300, each sharing a bound with the next, which is exactly the
 shape the platform rejects. `rc-pricing-adjustments` Trap 1 has the evidence.
 
-A gap is refused as well, so the band is the only legal shape there is: *"When there are two
-price adjustment tiers with the same effective date range, the lower and upper bound values
-must be consecutive."* A floor above 1 is still allowed — the rule is about what sits between
-two tiers, not about covering every quantity from one upward.
+A gap between two tiers is refused as well, which is check 6 below, so a run of consecutive
+bands is the only legal shape there is.
 
 **This skill generates correct bounds rather than leaving the trap for the reader.** When a
 policy says "5% from 100, 10% from 251, 15% from 501", the bands are derived from the
@@ -112,7 +111,17 @@ junction. Adding a `ProductSellingModelOption` changes what a product in the cus
 catalog can be sold on, which is a catalog decision belonging to whoever owns the catalog,
 not a side effect of loading a discount.
 
-### 4–7. Doctrine, carried over from `rc-pricing-adjustments`
+### 6. No gaps between consecutive tiers — doctrine that turned out to be enforced
+
+A quantity falling in no band gets no adjustment and a plausible invoice, which is why this
+check was written from `rc-pricing-adjustments` before anyone had seen the platform refuse
+it. On 2026-11-29 it did: *"When there are two price adjustment tiers with the same effective
+date range, the lower and upper bound values must be consecutive."* The check did not change;
+what changed is that it is now a platform rule rather than this repo's opinion. A floor above
+1 is still allowed — the rule governs what sits between two tiers, not whether every quantity
+from one upward is covered.
+
+### 4, 5 and 7. Doctrine, carried over from `rc-pricing-adjustments`
 
 - **The schedule type must read tiers.** `Volume` and `Term` do. An `Attribute` or `Bundle`
   schedule carries a different child object, so tiers under it price nothing and raise no
@@ -120,8 +129,6 @@ not a side effect of loading a discount.
 - **`AdjustmentMethod` is stated, never defaulted.** It defaults to `Range`, and Range and
   Slab produce different prices from identical tiers. A method nobody chose is the most
   expensive unexamined field in this graph.
-- **No gaps between consecutive tiers.** A quantity that falls in no band gets no adjustment
-  and a plausible invoice.
 - **All tiers under one schedule share a selling model**, unless the mix is deliberate, in
   which case `purpose` says so. This one warns rather than fails.
 

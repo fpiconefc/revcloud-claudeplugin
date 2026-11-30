@@ -230,20 +230,29 @@ from one dev org is worse than no note at all, because it reads as verified.
 python3 scripts/lint_skill.py <path-to-skill-dir>
 ```
 
-The linter checks the mechanical things, and for a skill declaring `writes: true` it
-additionally requires a preview, a confirmation and a teardown to be named in the body: frontmatter present and well-formed, description
-long enough to trigger reliably and containing trigger phrases, description short enough
-for claude.ai to accept (1024 characters — over that it is rejected at upload while
-Claude Code loads it happily, so nothing else catches it), body length, references
-actually referenced from the body, scripts compiling, and unmarked claim-shaped language.
+What the linter checks, in full, so you know what is left for you:
 
-It catches shape, not truth. A skill that lints clean can still be wrong, so the human
-review below is not optional:
+| | |
+|---|---|
+| frontmatter | present and well formed, `name` matching the directory, a `version` |
+| description | 200 to 1024 characters, quoting trigger phrases and saying what the skill is **not** for. The ceiling matters because claude.ai rejects a longer one at upload while Claude Code loads it happily, so nothing else catches it |
+| provenance | a bolded PLATFORM marker must carry an API version, written as `(v68 describe)`; claim-shaped sentences must have a `DOCS`/`ORG`/describe marker near them |
+| no org named | a literal match against the aliases the pack knows and the ones this repo has used |
+| quantifiers | a quantifier word within four lines of a table |
+| writes: true | a preview, a confirmation and a teardown named in the body |
+| shape | body length, no "when to use" heading, hedging ratio, every `references/` file mentioned, every script compiling and invoked from the body |
 
-- Does every Revenue Cloud fact carry one of the three sources, and every `PLATFORM` marker
-  an API version?
-- Does the skill name an org anywhere? It must not.
-- Has every quantifier been counted against the table or describe below it?
+It catches shape, not truth, and three of its checks are narrower than they look. The human
+review is not optional:
+
+- **Org names**: the check is a literal match against known aliases. An org it has never
+  heard of passes. Read for it anyway.
+- **Provenance markers**: only the bolded PLATFORM form is matched, and only for the API
+  version. A claim stated in plain prose is invisible to the check and still needs a source.
+- **Quantifiers**: only words near a table. A bare cardinal totalling an enumeration — "18
+  values between them" — is not caught, and that is the one that shipped. See **Count every
+  quantifier** for why extending it was tried and rejected.
+- Does every Revenue Cloud fact carry one of the three sources?
 - Is the skill free of catalog data — product names, SKUs, prices, attribute names and values?
 - If it writes: can every record it creates be found again and removed, and does the body say how?
 - Is every unverifiable thing stated as unverifiable, in the body, where a reader will see it?

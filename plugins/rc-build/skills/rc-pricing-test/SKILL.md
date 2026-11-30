@@ -118,13 +118,16 @@ account:
 lookups:
   - alias: book
     object: Pricebook2
-    where: {Name: <PRICE-BOOK-NAME>}
+    where:
+      Name: <PRICE-BOOK-NAME>
   - alias: product
     object: Product2
-    where: {ProductCode: <PRODUCT-CODE>}
+    where:
+      ProductCode: <PRODUCT-CODE>
   - alias: model
     object: ProductSellingModel
-    where: {Name: <SELLING-MODEL-NAME>}
+    where:
+      Name: <SELLING-MODEL-NAME>
 lines:
   - alias: line_a
     product: '@product'
@@ -140,7 +143,10 @@ lines:
 
 `assets/example-spec.yaml` is this file complete, with every replaceable value marked. The
 `@alias` convention and the parser are `rc-org-writer`'s; this skill passes its own section
-names to the same parser rather than growing a second one.
+names to the same parser rather than growing a second one. That parser takes a **constrained
+subset**: mappings are written as indented blocks, never inline between braces. `{Name: X}`
+parses as the string `"{Name: X}"` and fails later with a type error rather than a line
+number, which is why every nested mapping above is on its own lines.
 
 **A line with no `expect` block is rejected.** A run with nothing declared in advance is
 not a test.

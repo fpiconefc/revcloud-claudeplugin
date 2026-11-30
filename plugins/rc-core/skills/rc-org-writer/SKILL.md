@@ -139,8 +139,9 @@ declared `key` genuinely unique and idLookup there, the marker token where it be
 no unflagged literal Id.
 
 `--target-org` runs the half that only the org can answer: **every lookup must resolve to
-exactly one record**, and **every record the spec would create is classified into one of
-three states**, not two.
+exactly one record**, and **every record that declares a `key` is classified into one of
+three states**, not two. A record without a key cannot be looked for, so it is counted and
+skipped — which is the whole of the next subsection.
 
 | State | What preview does |
 |---|---|
@@ -155,10 +156,9 @@ and the third state is what an upsert would have overwritten silently. The compa
 #### Can a spec be re-applied?
 
 **For most specs, no, and the correction is still teardown then re-apply.** The reason is the
-shape, not an edge case. A build skill generates **a keyed parent with unkeyed children**: a
-schedule and its tiers, a group and its components. The parent can be classified; the
-children carry nothing to find them by — tier 3, where the log is the only authority — so
-apply would create them a second time.
+shape, not an edge case: a build skill generates **a keyed parent with unkeyed children** — a
+schedule and its tiers, a group and its components — and apply would create the children a
+second time.
 
 Preview therefore stops on that mixture rather than reporting a clean no-op. **What the three
 states buy for a mixed spec is a legible error naming the situation, in place of a
@@ -167,8 +167,8 @@ being re-appliable.
 
 The no-op is a real answer only for a spec whose records are **all** keyed, in practice a
 small spec of parents, and even then it is **not idempotency in the strong sense**: it says
-the state matches now, not that this run produced it.
-`references/marking-and-idempotency.md` works through both limits.
+the state matches now, not that this run produced it. Both limits are worked through in
+`references/marking-and-idempotency.md`.
 
 Without `--target-org` it degrades to the offline checks and says so. That is not academic:
 a spec whose lookup names a product the org lacks passes every offline check and fails at
@@ -226,7 +226,8 @@ python3 plugins/rc-core/skills/rc-org-writer/scripts/verify.py <spec.yaml> \
     --target-org <alias> --log applied/<run>.jsonl
 ```
 
-Re-queries every record in the log and compares it **field by field** against the spec.
+Re-queries every record the log says this run **created** and compares it **field by field**
+against the spec. Looked-up records are not re-read: the spec declares no values for them.
 
 A successful API response does not mean the configuration is what you asked for. Read-only
 fields fill themselves in, defaults appear, numbers normalise, and a picklist's label is not
