@@ -334,6 +334,14 @@ no default component, no cardinality, and a bundle adjustment with no parent to 
 `Skip`. Omitting the block ran the configurator; sending `Skip` did not. Omitting is
 therefore not the same request as sending `Skip`, so send it explicitly when it matters.
 
+**And `Skip` turns off more than configuration.** Attribute-based pricing is applied to
+attribute values the **configurator** writes onto the line. Skip it and a product whose
+`ProductAttributeDefinition` carries a price-impacting `DefaultValue` arrives with that
+attribute unset, every `equals` condition misses, and the line prices at list — observed:
+the same product refused for exceeding a discount cap with the configurator on, and priced
+at list with it off. Nothing in the response mentions it. **If a spec sets
+`configuration_method: Skip`, say in the report that attribute overrides were not in play.**
+
 **So the bundle shape is still unmeasured, and this skill cannot yet express it.** A bundle
 on a quote is a parent line plus child lines joined by `QuoteLineRelationship`, each
 carrying `ProductRelatedComponentId`; `compare.py` reads a flat list of `QuoteLineItem` and
@@ -349,8 +357,9 @@ it would need, when an org that can place a bundle is available:
 ## Several schedules can reach one line
 
 PLATFORM (v68, observed 2026-11-30). One product on one selling model was covered at the
-same time by two bundle adjustments — identical to each other — and four attribute
-adjustments of type `Override`. The independent reading in this skill would have reported
+same time by two bundle adjustments — differing only in whether the parent and root selling
+models are pinned, which a first query missed by not selecting those fields — and four
+attribute adjustments of type `Override`. The independent reading in this skill would have reported
 the bundle percentage and nothing else.
 
 That is how this skill produces a confident wrong number, and it did: the expectation for
