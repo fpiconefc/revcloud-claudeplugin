@@ -354,6 +354,26 @@ it would need, when an org that can place a bundle is available:
   adjustment may land on the parent, on a child, or be spread across both — which of those
   happens is exactly what is unknown
 
+## An org's own validation rules can refuse a correctly priced line
+
+PLATFORM is not the only thing that can say no. ORG (observed 2026-11-30): a line whose
+price the engine computed correctly was refused by a local validation rule capping
+discretionary discount, because an attribute override took it past that cap.
+
+> FIELD_CUSTOM_VALIDATION_EXCEPTION: The requested discount exceeds the 15% maximum
+> discretionary discount.
+
+**That is not a pricing failure and must not be reported as one.** The price was right and
+a local rule rejected the record; from the response the two are indistinguishable. Read the
+validation rules on `Quote` and `QuoteLineItem` before running against an unfamiliar org —
+the Tooling API gives the formula — and name any that could fire in the confirmation.
+
+It also bounds what this skill can measure. Where a rule's exemption is a field like an
+approval status, **setting it to make a run succeed is out of scope**: it asserts something
+that did not happen, and it is the same move as editing the expected number so it matches.
+So is relaxing the configuration the rule guards. If the only path to a measurement is
+through one of those, the measurement does not get taken and the report says why.
+
 ## Several schedules can reach one line
 
 PLATFORM (v68, observed 2026-11-30). One product on one selling model was covered at the
