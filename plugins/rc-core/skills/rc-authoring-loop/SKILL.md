@@ -1,6 +1,6 @@
 ---
 name: rc-authoring-loop
-version: '0.3.0'
+version: '0.4.0'
 description: "The authoring discipline for this repository. Read this BEFORE writing, editing or reviewing any rc-* skill, and before adding anything to the knowledge pack's notes/. It defines the loop every skill is written through — scope, ground, draft, verify claim by claim against the pack, record the deltas, review — and the provenance rules that keep a skill from asserting Revenue Cloud facts it cannot support. Use for \"write a new skill\", \"add a skill to rc-build / rc-migrate / rc-labs / rc-accelerate\", \"review this SKILL.md\", \"is this skill ready to commit\", \"how do we write skills here\", \"lint the skills\", \"record what I learned in the pack\", and whenever a contributor or another agent is about to author content for this repo. Not for answering Revenue Cloud questions or building the knowledge pack itself (that is rc-context-pack), and not for configuring an org."
 ---
 
@@ -258,6 +258,50 @@ review is not optional:
 - Is every unverifiable thing stated as unverifiable, in the body, where a reader will see it?
 - Would someone following this skill configure something that works?
 - If it writes to an org: is there a preview step, and can it be run twice safely?
+
+#### The prose is verified against the code, not against itself
+
+A body can be internally consistent, fully sourced, lint-clean, and still describe a script
+that does something else. Nothing above catches that. The linter reads the `SKILL.md` and
+never opens `scripts/`, and a reader checking the body against the body will agree with it.
+
+An audit on 2026-11-30 found **ten** such disagreements. Nine were between a body and a
+script, across **eight** distinct script files; the tenth was a `references/` file still
+carrying a fact a later run had disproved. Four shapes recur, and the first is the one to
+expect:
+
+- **a sentence that was true when written.** "Re-queries every record in the log" was right
+  before lookups were logged. The code grew a distinction and the sentence did not.
+- **a list that stopped keeping up.** This step's own description of the linter omitted
+  seven checks added after it was written, and then told a reviewer to do three of them by
+  hand.
+- **a claim the script never implemented.** One body promised a check against the live org's
+  API version from a script that took no org argument and never made the call.
+- **a snippet nobody ran.** A spec example used inline `{braces}`, which this repo's parser
+  turns into a string, so anyone copying it got a type error instead of a line number.
+
+**So: for every command a body shows and every claim it makes about what a script does, open
+the script.** It is slower than reading the prose and it is the only thing that finds these.
+Pay particular attention where a body uses *every*, *always* or *never* about a script's
+behaviour, and where a body and a `references/` file say the same thing twice — one of the
+two copies will drift first.
+
+At **nine** skills, a manual pass over each new or changed skill is enough and no check
+should be built for this. What would change the answer is the pass being skipped because it
+has become long; automate it the first time it is skipped, not before.
+
+#### Example specs are verified in two halves
+
+An example spec ships with `<ANGLE-BRACKET>` stand-ins, so "it validates" and "it is correct"
+are different claims and a single run cannot establish both.
+
+1. **As shipped, it must be refused**, naming the placeholders. Every skill here that loads
+   a spec calls the same `placeholder_error`, so the sentence is the same in all of them.
+2. **With the placeholders substituted, it must be otherwise well formed.** Without this
+   half, a spec could be broken in some other way and the refusal would hide it.
+
+Run both before a commit that touches an example spec, from a clean clone rather than the
+working tree.
 
 Then commit. One skill per commit, with the deltas found in the message body. That history
 is how you later reconstruct why a skill says something surprising.
