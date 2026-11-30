@@ -322,6 +322,18 @@ reference, so the failure is attributed to the transaction rather than to a reco
 graph. And the quote was saved with **zero lines**, which is the orphan shape teardown
 exists for — it reached all three runs and the org returned to its exact counts.
 
+**`configuration_method: Skip` gets it in, and takes the bundle out of it.** The spec takes
+an optional `configuration_method` (`Force`, `Skip`, `System`) passed straight to
+`configurationPref`. Sending `Skip` placed the same refused transaction and priced it — so
+the inactive procedure is skippable without touching Setup — but the quote came back with
+**zero `QuoteLineRelationship` rows**, no group, and a total that is a plain sum of two
+unrelated lines. Skip does not configure, so nothing bundle-shaped is exercised: no roll-up,
+no default component, no cardinality, and a bundle adjustment with no parent to key on.
+
+**A DOCS contradiction fell out of it.** The guide gives `configurationMethod` the default
+`Skip`. Omitting the block ran the configurator; sending `Skip` did not. Omitting is
+therefore not the same request as sending `Skip`, so send it explicitly when it matters.
+
 **So the bundle shape is still unmeasured, and this skill cannot yet express it.** A bundle
 on a quote is a parent line plus child lines joined by `QuoteLineRelationship`, each
 carrying `ProductRelatedComponentId`; `compare.py` reads a flat list of `QuoteLineItem` and
@@ -343,8 +355,10 @@ the bundle percentage and nothing else.
 
 That is how this skill produces a confident wrong number, and it did: the expectation for
 the bundle run was declared from the bundle adjustment alone, and an override on the same
-product and selling model would have made that percentage irrelevant. The run never
-reached a price, so the error cost nothing this time.
+product and selling model would have made that percentage irrelevant. A later run of the
+same line, with an expectation reasoned from **every** schedule that reaches it, passed —
+and the earlier number would have failed it. The rule paid for itself the first time it
+could.
 
 **Before declaring what a line should price at, ask which schedules reach it — plural.**
 When more than one does, say so in the confirmation and treat the expectation as

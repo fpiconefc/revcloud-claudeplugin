@@ -47,6 +47,11 @@ SECTION_KEYS = {
               "end_date", "period_boundary", "billing_frequency", "expect"},
 }
 REQUIRED_META = ("target", "author", "created", "purpose", "marker", "account")
+# configurationPref.configurationMethod on the place call. Omitted by default, which is
+# what every run before 2026-11-30 did. PLATFORM (v68, observed): omitting the whole
+# configurationPref block still ran the configurator, although the guide documents this
+# property as defaulting to Skip -- so "unset" and "Skip" are not the same request.
+CONFIGURATION_METHODS = ("Force", "Skip", "System")
 REFERENCE = re.compile(r"^@([A-Za-z_][A-Za-z0-9_]*)$")
 
 # Terminal values of Quote.CalculationStatus. PLATFORM (v68, observed): an org
@@ -82,6 +87,11 @@ def load(path: Path) -> dict:
     pre = placeholder_error(doc)
     if pre:
         raise SpecError(pre)
+    method = doc.get("configuration_method")
+    if method is not None and method not in CONFIGURATION_METHODS:
+        raise SpecError(
+            f"configuration_method must be one of {', '.join(CONFIGURATION_METHODS)}, "
+            f"got {method!r}")
     if not doc.get("lines"):
         raise SpecError("the spec creates no lines; there is nothing to price")
     for line in doc["lines"]:

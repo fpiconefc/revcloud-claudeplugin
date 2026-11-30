@@ -149,6 +149,10 @@ def main() -> int:
 
     body = {"pricingPref": "Force", "graph": {"graphId": "rcPricingTest",
                                               "records": records}}
+    method = doc.get("configuration_method")
+    if method:
+        body["configurationPref"] = {"configurationMethod": method}
+        print(f"configurationPref.configurationMethod = {method}")
 
     print(f"placing a sales transaction with {len(doc['lines'])} line(s)")
     try:
