@@ -247,15 +247,11 @@ def apply_tier(list_price: float, tier: dict) -> tuple[float, str]:
     return list_price, f"TierType {kind!r} is not one this skill computes"
 
 
-def close(a, b, tolerance=0.005) -> bool:
-    try:
-        return abs(float(a) - float(b)) <= tolerance
-    except (TypeError, ValueError):
-        return False
-
-
-def money(value) -> str:
-    return "none" if value is None else f"{float(value):,.2f}"
+# Comparing an expectation against a result is money_equal; deciding whether a field
+# came back as written is same_number. rc-authoring-loop/scripts/compare.py owns both,
+# and owns them because this file used to carry its own copy of one of them.
+close = org_io.money_equal
+money = org_io.money
 
 
 # ------------------------------------------------------------------- log ---

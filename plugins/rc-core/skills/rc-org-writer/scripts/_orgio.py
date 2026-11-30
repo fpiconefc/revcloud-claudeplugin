@@ -27,6 +27,13 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
+_LOOP = Path(__file__).resolve().parents[2] / "rc-authoring-loop" / "scripts"
+if not (_LOOP / "compare.py").exists():
+    raise SystemExit("error: rc-authoring-loop is missing; it owns the comparison rules "
+                     f"this module uses. Looked in {_LOOP}")
+sys.path.insert(0, str(_LOOP))
+from compare import money, money_equal, same_number  # noqa: E402,F401
+
 TIMEOUT = 120
 
 
@@ -289,11 +296,10 @@ def equivalent(sent, got) -> tuple[bool, str]:
         return True, "same instant, different offset notation"
     if isinstance(sent, bool) or isinstance(got, bool):
         return (bool(sent) == bool(got)), "boolean"
-    try:
-        if float(sent) == float(got):
-            return True, "numeric normalisation"
-    except (TypeError, ValueError):
-        pass
+    # Numeric sameness is the repository's rule, not this module's:
+    # rc-authoring-loop/scripts/compare.py says why there are two of them.
+    if same_number(sent, got):
+        return True, "numeric normalisation"
     if str(sent).strip() == str(got).strip():
         return True, "whitespace"
     return False, ""

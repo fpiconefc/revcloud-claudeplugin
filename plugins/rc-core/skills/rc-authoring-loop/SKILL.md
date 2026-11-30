@@ -164,6 +164,46 @@ Watch particularly for a total that spans **two fields holding the same vocabula
 picklist projected onto another object does not double the vocabulary, and counting both
 copies is the easiest way to produce a confident wrong number.
 
+#### An instrument that is not independent of what it measures
+
+A check is worth exactly what its independence is worth. Three of this repository's worst
+bugs were one bug: the reading came from, or passed through, the thing being measured, so
+agreement was guaranteed and carried no information.
+
+| What was read | What it actually measured |
+|---|---|
+| a delete's own reply | that the CLI had replied, not that the record was gone. Teardown reported four deletions that never happened |
+| a freshness verdict for a check that could not run | that the script reached the end, not that the pack was fresh. It printed `fresh` while an SSL failure skipped its only external check |
+| a pricing engine fed its own prior output | that the engine echoes its input. An unmodified quote model comes back carrying the values it arrived with |
+
+The third is the most dangerous because it looks most like a test. A quote read from an
+org, calculated without modification and compared against itself, agrees perfectly and
+proves only that nothing crashed. **An oracle that does not control its inputs measures the
+record, not the engine.**
+
+Two rules already written here are the same class, which is how you know it is one: *take
+the baseline before the first write*, below, and *two orgs from one build are one
+observation*, in the pack's `notes/sibling-orgs.md`. Neither was recognised as an instance
+at the time.
+
+**So before trusting a check, name what would make it disagree.** If nothing would — the
+reading is produced by the subject, or the verdict is produced by the check merely
+finishing, or the input is the subject's own output — it is not a check. Rebuild it so the
+answer comes from somewhere the subject cannot reach: ask the org, carry an `unknown`
+state, construct the input.
+
+#### Money is compared with a tolerance, and `compare.py` owns both of them
+
+`scripts/compare.py` holds the repository's two numeric comparisons and, more usefully, the
+difference between them. `same_number` asks *is this the value we sent*, tolerating only the
+error a float round trip introduces. `money_equal` asks *did this come out to the amount
+expected*, tolerating half a cent. Confusing them is how a test passes that should not, so
+pick by the question and not by the type.
+
+It lives beside these rules because it used to live inside one skill's private plumbing,
+and was therefore rewritten — wrong — twice. The version that shipped would have reported a
+list price read back as `799.8000000000001` against `799.8` as a finding.
+
 #### Take the baseline before the first write
 
 A count offered as evidence is taken **before the first apply**, and any count taken after
