@@ -449,10 +449,13 @@ Field-by-field detail is in `references/component-field-map.md`. The load-bearin
 
 ## Not verified
 
+- **No flag here has been watched changing a price.** Placing the one adjustment-covered
+  bundle available was refused before pricing ran — *"Ensure that this procedure has at
+  least one active version"* — so every runtime claim below is read off the guide and the
+  metadata. `rc-pricing-test` is the instrument and could not take the measurement.
 - **The constraint plane is barely exercised.** In the one org available most groups set no
-  cardinality at all, and of those that do, "pick exactly one" is the only shape with more
-  than a handful of instances. Nothing here about how the runtime enforces a minimum or a
-  maximum rests on an observation.
+  cardinality at all, and "pick exactly one" is the only shape with more than a handful of
+  instances. No claim here about runtime enforcement rests on an observation.
 - **Set and AddOn are unobserved.** The picklist offers four patterns and the one org
   available for checking exercises only `Bundle` — not a single Set or AddOn row. How a Set
   differs from a Bundle at runtime cannot be read off a describe, and the guide's whole

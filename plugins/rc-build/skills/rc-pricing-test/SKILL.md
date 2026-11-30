@@ -305,6 +305,48 @@ A v68 describe marks `EndDate`, `PeriodBoundary` and `BillingFrequency` all `nil
 on `QuoteLineItem`, and marks `SubscriptionTermUnit` `createable: false` — so the first
 message names a parameter you cannot supply. Give the dates and the boundary.
 
+## What happened when a bundle was tried
+
+PLATFORM (v68, observed 2026-11-30). A `Bundle`-class parent was put on a transaction
+twice, alone and with one component, and both were refused before pricing ran:
+
+> UNKNOWN_EXCEPTION: Ensure that this procedure has at least one active version.
+
+A flat `Simple` line had placed successfully in the same org days earlier, so this is
+specific to a bundle: the configurator runs, finds its procedure has no active version, and
+stops. Two details are worth carrying. The `referenceId` was **the quote's Id**, not a line
+reference, so the failure is attributed to the transaction rather than to a record in the
+graph. And the quote was saved with **zero lines**, which is the orphan shape teardown
+exists for — it reached all three runs and the org returned to its exact counts.
+
+**So the bundle shape is still unmeasured, and this skill cannot yet express it.** A bundle
+on a quote is a parent line plus child lines joined by `QuoteLineRelationship`, each
+carrying `ProductRelatedComponentId`; `compare.py` reads a flat list of `QuoteLineItem` and
+has no notion of a line belonging to another. **Do not guess what it would report.** What
+it would need, when an org that can place a bundle is available:
+
+- the spec saying which line is a component of which, since the platform will not infer it
+- `compare.py` reading `QuoteLineRelationship` and reporting the tree, not the list
+- an expectation that can be stated per line *and* for the bundle as a whole, because an
+  adjustment may land on the parent, on a child, or be spread across both — which of those
+  happens is exactly what is unknown
+
+## Several schedules can reach one line
+
+PLATFORM (v68, observed 2026-11-30). One product on one selling model was covered at the
+same time by two bundle adjustments — identical to each other — and four attribute
+adjustments of type `Override`. The independent reading in this skill would have reported
+the bundle percentage and nothing else.
+
+That is how this skill produces a confident wrong number, and it did: the expectation for
+the bundle run was declared from the bundle adjustment alone, and an override on the same
+product and selling model would have made that percentage irrelevant. The run never
+reached a price, so the error cost nothing this time.
+
+**Before declaring what a line should price at, ask which schedules reach it — plural.**
+When more than one does, say so in the confirmation and treat the expectation as
+provisional until the run settles which one won.
+
 ## Verified anchors
 
 - **PLATFORM (v68 describe)** — `Quote.AccountId` and
@@ -336,10 +378,13 @@ message names a parameter you cannot supply. Give the dates and the boundary.
 - **Whether `QuoteLinePriceAdjustment` rows ever appear** in an org where price waterfall
   persistence is switched on. The absence observed here may be that setting rather than a
   property of the engine.
-- **Only `Volume` schedules are contrasted.** The independent reading reads
-  `PriceAdjustmentTier`. Attribute and bundle adjustments are not computed, so a spec that
-  depends on them runs with no prior contrast and the report says so.
+- **Only `Volume` schedules are contrasted, and that is a sharper limit than it sounds.**
+  The independent reading reads `PriceAdjustmentTier` only. A product can be targeted by
+  more than one schedule type at once — observed: one product covered by both bundle and
+  attribute adjustments on the same selling model — so a reading drawn from one type is not
+  merely partial, it can be **confidently wrong**. See *Several schedules can reach one
+  line* below.
 - **One line at a time is all that has been exercised.** The spec takes several and the
   scripts handle several; a multi-line quote has not been run.
-- **Bundles have not been priced through this.** A bundle parent with components reaching
-  the quote as `QuoteLineRelationship` rows is a shape this skill does not build yet.
+- **No bundle has been priced through this, and the attempt did not fail for lack of
+  trying.** See *What happened when a bundle was tried*.
