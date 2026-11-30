@@ -314,7 +314,10 @@ twice, alone and with one component, and both were refused before pricing ran:
 
 A flat `Simple` line had placed successfully in the same org days earlier, so this is
 specific to a bundle: the configurator runs, finds its procedure has no active version, and
-stops. Two details are worth carrying. The `referenceId` was **the quote's Id**, not a line
+stops. The procedure is findable — `ExpressionSetVersion.IsActive` is false on every set
+whose `UsageType` is `Constraint` — but **what binds one to a product is not**: no object
+in that org carries a lookup to `ExpressionSet`, and the three configuration-link objects
+hold no records. Expect to answer "which procedure" by query and "why this one" from Setup. Two details are worth carrying. The `referenceId` was **the quote's Id**, not a line
 reference, so the failure is attributed to the transaction rather than to a record in the
 graph. And the quote was saved with **zero lines**, which is the orphan shape teardown
 exists for — it reached all three runs and the org returned to its exact counts.
