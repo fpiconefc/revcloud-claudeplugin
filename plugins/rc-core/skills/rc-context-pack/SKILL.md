@@ -115,6 +115,13 @@ source; in a generated artifact it means a reference line. The three shapes:
 
 The third shape is the one that matters. Use it.
 
+**One limit the pack cannot tell you about itself.** Every ORG observation in it comes from
+a single org with **all nine modules enabled**. An org with a module left unprovisioned is
+unobserved territory — objects absent rather than empty, and behaviour nobody here has seen
+— and the pack holds no such fingerprint any more to compare against. So when a question
+turns on a module *not* being there, the third shape above is the honest answer, however
+much the pack has to say about the same objects where the module is on.
+
 ## Verified anchors
 
 These were confirmed against a live org describe and are safe to rely on as a starting
